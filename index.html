@@ -1,0 +1,1050 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>弱点分析エンジン</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1B2A4A">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="弱点分析">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Old+Mincho:wght@600;900&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --navy:#1B2A4A;
+    --navy-soft:#3C4E76;
+    --paper:#F7F5F0;
+    --card:#FFFFFF;
+    --ink:#1B1B1B;
+    --muted:#6B6F76;
+    --weak:#C1442D;
+    --weak-soft:#F3D8CF;
+    --mid:#C9A227;
+    --mid-soft:#F1E6BE;
+    --strong:#2F6B4F;
+    --strong-soft:#D6E8DC;
+    --line:#E4E0D6;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'Noto Sans JP',sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1040px;margin:0 auto;padding:40px 24px 80px;}
+  header{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-end;
+    gap:24px;
+    border-bottom:2px solid var(--navy);
+    padding-bottom:20px;
+    margin-bottom:32px;
+    flex-wrap:wrap;
+  }
+  header h1{
+    font-family:'Zen Old Mincho',serif;
+    font-weight:900;
+    font-size:28px;
+    margin:0 0 6px;
+    color:var(--navy);
+    letter-spacing:.02em;
+  }
+  header p{margin:0;color:var(--muted);font-size:13px;}
+  .badge{
+    font-size:11px;
+    color:var(--navy-soft);
+    border:1px solid var(--navy-soft);
+    padding:4px 10px;
+    border-radius:100px;
+    white-space:nowrap;
+  }
+  .grid{display:grid;grid-template-columns:340px 1fr;gap:24px;}
+  @media (max-width:820px){.grid{grid-template-columns:1fr;}}
+  .card{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:4px;
+    padding:22px;
+  }
+  .card + .card{margin-top:20px;}
+  .card h2{
+    font-size:14px;
+    margin:0 0 16px;
+    color:var(--navy);
+    font-weight:700;
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .card h2 .num{
+    font-family:'Zen Old Mincho',serif;
+    font-weight:900;
+    color:var(--weak);
+    font-size:16px;
+  }
+  label{
+    display:block;
+    font-size:12px;
+    color:var(--muted);
+    margin:14px 0 6px;
+  }
+  label:first-of-type{margin-top:0;}
+  input[type=text]{
+    width:100%;
+    padding:10px 12px;
+    border:1px solid var(--line);
+    border-radius:3px;
+    font-size:14px;
+    font-family:inherit;
+    background:var(--paper);
+  }
+  input[type=text]:focus{outline:2px solid var(--navy-soft);outline-offset:1px;}
+  .toggle{display:flex;gap:8px;margin-top:6px;}
+  .toggle button{
+    flex:1;
+    padding:10px;
+    border:1px solid var(--line);
+    background:var(--paper);
+    border-radius:3px;
+    font-family:inherit;
+    font-size:13px;
+    cursor:pointer;
+    color:var(--muted);
+    transition:.15s;
+  }
+  .toggle button.active.correct{background:var(--strong-soft);border-color:var(--strong);color:var(--strong);font-weight:700;}
+  .toggle button.active.wrong{background:var(--weak-soft);border-color:var(--weak);color:var(--weak);font-weight:700;}
+  .diff-toggle{gap:6px;}
+  .diff-btn{font-size:12px !important;padding:8px 6px !important;}
+  .diff-btn.active{background:var(--navy);border-color:var(--navy);color:#fff;font-weight:700;}
+  .diff-pill{
+    display:inline-block;
+    font-size:10.5px;
+    padding:1px 7px;
+    border-radius:100px;
+    margin-left:6px;
+    border:1px solid var(--line);
+    color:var(--muted);
+  }
+  .diff-pill.基礎{border-color:var(--weak);color:var(--weak);}
+  .diff-pill.標準{border-color:var(--mid);color:#8a7317;}
+  .diff-pill.応用{border-color:var(--navy-soft);color:var(--navy-soft);}
+  .diff-breakdown{
+    display:flex;
+    gap:6px;
+    margin-top:6px;
+  }
+  .diff-chip{
+    flex:1;
+    text-align:center;
+    font-size:11px;
+    padding:6px 4px;
+    border-radius:3px;
+    background:var(--paper);
+    border:1px solid var(--line);
+    color:var(--muted);
+  }
+  .diff-chip b{display:block;font-size:13px;color:var(--ink);margin-top:2px;}
+  .weak-basic-alert{
+    background:var(--weak-soft);
+    border:1px solid var(--weak);
+    color:#8a2e1c;
+    border-radius:3px;
+    padding:12px 14px;
+    font-size:12.5px;
+    margin-bottom:18px;
+    line-height:1.7;
+  }
+  .add-btn{
+    width:100%;
+    margin-top:18px;
+    padding:12px;
+    background:var(--navy);
+    color:#fff;
+    border:none;
+    border-radius:3px;
+    font-family:inherit;
+    font-size:14px;
+    font-weight:700;
+    cursor:pointer;
+    letter-spacing:.04em;
+  }
+  .add-btn:hover{background:var(--navy-soft);}
+  .log{max-height:220px;overflow-y:auto;margin-top:16px;border-top:1px solid var(--line);}
+  .log-row{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    padding:9px 0;
+    border-bottom:1px solid var(--line);
+    font-size:12.5px;
+  }
+  .log-row .tag{color:var(--muted);}
+  .log-row .mark{font-weight:700;width:20px;text-align:center;}
+  .log-row .mark.o{color:var(--strong);}
+  .log-row .mark.x{color:var(--weak);}
+  .log-empty{color:var(--muted);font-size:12.5px;padding:14px 0;}
+  .analyze-btn{
+    width:100%;
+    padding:15px;
+    background:var(--weak);
+    color:#fff;
+    border:none;
+    border-radius:3px;
+    font-family:'Zen Old Mincho',serif;
+    font-weight:900;
+    font-size:16px;
+    cursor:pointer;
+    letter-spacing:.06em;
+  }
+  .analyze-btn:hover{background:#a3391f;}
+  .analyze-btn:disabled{background:var(--muted);cursor:wait;}
+  .empty-state{
+    text-align:center;
+    padding:60px 20px;
+    color:var(--muted);
+    font-size:13px;
+  }
+  .bar-row{margin-bottom:16px;}
+  .bar-row .top{
+    display:flex;
+    justify-content:space-between;
+    font-size:13px;
+    margin-bottom:5px;
+  }
+  .bar-row .unit-name{font-weight:700;color:var(--ink);}
+  .bar-row .stats{color:var(--muted);font-size:12px;}
+  .bar-track{
+    height:10px;
+    background:var(--line);
+    border-radius:100px;
+    overflow:hidden;
+  }
+  .bar-fill{height:100%;border-radius:100px;transition:width .5s ease;}
+  .priority-list{list-style:none;padding:0;margin:0;}
+  .priority-list li{
+    display:flex;
+    gap:12px;
+    align-items:flex-start;
+    padding:12px 0;
+    border-bottom:1px solid var(--line);
+  }
+  .priority-list li:last-child{border-bottom:none;}
+  .rank{
+    font-family:'Zen Old Mincho',serif;
+    font-weight:900;
+    font-size:20px;
+    color:var(--weak);
+    width:28px;
+    flex-shrink:0;
+  }
+  .priority-list .desc{font-size:12.5px;color:var(--muted);margin-top:2px;line-height:1.6;}
+  .priority-list .desc b{color:var(--ink);}
+  .ai-box{
+    background:var(--navy);
+    color:#EFEFEA;
+    border-radius:4px;
+    padding:20px 22px;
+    font-size:13.5px;
+    line-height:1.85;
+    white-space:pre-wrap;
+  }
+  .ai-box.loading{color:#B9C2D6;font-style:italic;}
+  .ai-label{
+    font-size:11px;
+    letter-spacing:.1em;
+    color:#9FB0D4;
+    margin-bottom:8px;
+    display:block;
+  }
+  .footnote{
+    font-size:11px;
+    color:var(--muted);
+    margin-top:24px;
+    line-height:1.7;
+    border-top:1px solid var(--line);
+    padding-top:16px;
+  }
+  textarea{
+    width:100%;
+    padding:10px 12px;
+    border:1px solid var(--line);
+    border-radius:3px;
+    font-size:13px;
+    font-family:inherit;
+    background:var(--paper);
+    resize:vertical;
+    min-height:80px;
+    line-height:1.6;
+  }
+  textarea:focus{outline:2px solid var(--navy-soft);outline-offset:1px;}
+  .classify-btn{
+    width:100%;
+    margin-top:12px;
+    padding:12px;
+    background:var(--ink);
+    color:#fff;
+    border:none;
+    border-radius:3px;
+    font-family:inherit;
+    font-size:13.5px;
+    font-weight:700;
+    cursor:pointer;
+  }
+  .classify-btn:hover{background:#000;}
+  .classify-btn:disabled{background:var(--muted);cursor:wait;}
+  .classify-status{
+    font-size:12px;
+    margin-top:10px;
+    padding:10px 12px;
+    border-radius:3px;
+    background:var(--paper);
+    border:1px solid var(--line);
+    color:var(--muted);
+    line-height:1.6;
+  }
+  .classify-status.done{border-color:var(--strong);background:var(--strong-soft);color:#1e4a35;}
+  .classify-status.error{border-color:var(--weak);background:var(--weak-soft);color:#8a2e1c;}
+  .del-btn{
+    background:none;
+    border:none;
+    color:var(--muted);
+    cursor:pointer;
+    font-size:14px;
+    padding:0 0 0 8px;
+    line-height:1;
+  }
+  .del-btn:hover{color:var(--weak);}
+  .book-list{list-style:none;padding:0;margin:0;}
+  .book-list li{
+    padding:14px 0;
+    border-bottom:1px solid var(--line);
+  }
+  .book-list li:last-child{border-bottom:none;}
+  .book-list .b-unit{
+    font-size:11px;
+    color:var(--muted);
+    text-transform:uppercase;
+    letter-spacing:.04em;
+  }
+  .book-list .b-title{
+    font-family:'Zen Old Mincho',serif;
+    font-weight:700;
+    font-size:15px;
+    color:var(--navy);
+    margin:3px 0 5px;
+  }
+  .book-list .b-reason{font-size:12.5px;color:var(--muted);line-height:1.6;}
+  .photo-input-row{
+    display:flex;
+    gap:8px;
+    margin-top:6px;
+  }
+  .photo-btn{
+    flex:1;
+    padding:10px;
+    border:1px dashed var(--navy-soft);
+    background:var(--paper);
+    border-radius:3px;
+    font-family:inherit;
+    font-size:12.5px;
+    color:var(--navy-soft);
+    cursor:pointer;
+    text-align:center;
+  }
+  .photo-btn:hover{background:#EEEAF0;}
+  .photo-preview{
+    margin-top:10px;
+    position:relative;
+    display:none;
+  }
+  .photo-preview.has-image{display:block;}
+  .photo-preview img{
+    width:100%;
+    max-height:220px;
+    object-fit:contain;
+    border-radius:3px;
+    border:1px solid var(--line);
+    background:#fff;
+  }
+  .photo-preview .remove-photo{
+    position:absolute;
+    top:6px;
+    right:6px;
+    background:rgba(27,27,27,.75);
+    color:#fff;
+    border:none;
+    border-radius:100px;
+    width:22px;
+    height:22px;
+    font-size:13px;
+    cursor:pointer;
+    line-height:1;
+  }
+  .or-divider{
+    text-align:center;
+    font-size:11px;
+    color:var(--muted);
+    margin:10px 0;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>弱点分析エンジン</h1>
+      <p>問題を貼るだけで分野・難易度を自動判定 → 集計 → 優先度スコア → コーチング＆参考書提案</p>
+    </div>
+    <span class="badge">プロトタイプ / データはこの画面内のみ保存</span>
+  </header>
+
+  <div class="grid">
+    <div>
+      <div class="card">
+        <h2><span class="num">01</span>ミスした問題を貼り付けて自動記録</h2>
+        <label for="problem-text">問題文 or ミスの内容をそのまま貼り付け</label>
+        <textarea id="problem-text" placeholder="例: 次の英文の空所に入る適切な関係代名詞を選べ... で which と that を間違えた"></textarea>
+
+        <div class="or-divider">または</div>
+
+        <div class="photo-input-row">
+          <input type="file" id="photo-input" accept="image/*" capture="environment" style="display:none;">
+          <button type="button" class="photo-btn" id="photo-trigger">📷 問題の写真を撮る／選ぶ</button>
+        </div>
+        <div class="photo-preview" id="photo-preview">
+          <img id="photo-preview-img" src="" alt="問題の写真プレビュー">
+          <button type="button" class="remove-photo" id="remove-photo">×</button>
+        </div>
+
+        <button class="classify-btn" id="classify-btn">AIが分野・難易度を判定して記録</button>
+        <div class="classify-status" id="classify-status">まだ判定していません</div>
+        <button type="button" class="photo-btn" id="diag-btn" style="margin-top:8px;">🔧 画像送信の接続テスト（極小画像で確認）</button>
+      </div>
+
+      <div class="card">
+        <h2><span class="num">02</span>手動で演習を記録</h2>
+        <label for="subject">科目</label>
+        <input type="text" id="subject" placeholder="例: 英語">
+        <label for="unit">単元</label>
+        <input type="text" id="unit" placeholder="例: 関係代名詞">
+        <label>結果</label>
+        <div class="toggle">
+          <button type="button" id="btn-correct" class="correct">○ 正解</button>
+          <button type="button" id="btn-wrong" class="wrong">× 不正解</button>
+        </div>
+        <label>難易度</label>
+        <div class="toggle diff-toggle">
+          <button type="button" class="diff-btn" data-diff="基礎">基礎</button>
+          <button type="button" class="diff-btn" data-diff="標準">標準</button>
+          <button type="button" class="diff-btn" data-diff="応用">応用</button>
+        </div>
+        <button class="add-btn" id="add-record">記録する</button>
+
+        <div class="log" id="log">
+          <div class="log-empty">まだ記録がありません</div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="card">
+        <h2><span class="num">03</span>分析を実行</h2>
+        <button class="analyze-btn" id="analyze">弱点を分析する</button>
+      </div>
+
+      <div id="results"></div>
+    </div>
+  </div>
+
+  <p class="footnote">
+    このプロトタイプは3段構成です。①問題文の貼り付け→AIが科目/単元/難易度を自動判定して記録、②その蓄積データを必ずJavaScriptだけで集計(AIが落ちても結果が空にならない)、
+    ③集計結果をもとにAIがコーチングコメントと参考書を提案。データはこの端末のブラウザ内(localStorage)に保存されます。
+  </p>
+</div>
+
+<script>
+// ==============================================================
+// 本番公開時の設定: このプレビュー環境ではAnthropic APIに直接匿名で
+// アクセスできますが、実際にGitHub Pages等で公開する場合は
+// ブラウザにAPIキーを直接書くのは危険です。
+// 代わりに、あなた専用のバックエンド(Cloudflare Worker等)のURLに
+// 書き換えてください。 → 同梱の worker.js / DEPLOY.md 参照
+// ==============================================================
+const CLAUDE_ENDPOINT = "https://api.anthropic.com/v1/messages";
+
+let records = [];
+let currentResult = null;
+
+const STORAGE_KEY = 'weakness_records_v1';
+
+async function loadRecords(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(raw){
+      records = JSON.parse(raw);
+    }
+  }catch(e){
+    records = [];
+  }
+  renderLog();
+}
+
+async function saveRecords(){
+  try{
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+  }catch(e){
+    console.error('保存に失敗しました', e);
+  }
+}
+
+let selectedResult = null;
+let selectedDiff = null;
+document.getElementById('btn-correct').addEventListener('click', ()=>{
+  selectedResult = true;
+  document.getElementById('btn-correct').classList.add('active');
+  document.getElementById('btn-wrong').classList.remove('active');
+});
+document.getElementById('btn-wrong').addEventListener('click', ()=>{
+  selectedResult = false;
+  document.getElementById('btn-wrong').classList.add('active');
+  document.getElementById('btn-correct').classList.remove('active');
+});
+document.querySelectorAll('.diff-btn').forEach(btn => {
+  btn.addEventListener('click', ()=>{
+    selectedDiff = btn.dataset.diff;
+    document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  });
+});
+
+let currentPhotoFile = null; // 元のFileオブジェクト（再エンコード用に保持）
+let currentPhoto = null; // {base64, mediaType} - プレビュー用
+
+document.getElementById('photo-trigger').addEventListener('click', ()=>{
+  document.getElementById('photo-input').click();
+});
+
+document.getElementById('photo-input').addEventListener('change', async (e)=>{
+  const file = e.target.files[0];
+  if(!file) return;
+  if(!file.type.startsWith('image/') && !file.name.match(/\.(heic|heif)$/i)){
+    alert('画像ファイルを選択してください');
+    return;
+  }
+  const status = document.getElementById('classify-status');
+  status.textContent = '画像を処理しています…';
+  status.className = 'classify-status';
+  try{
+    const { base64, mediaType } = await resizeImageToJpeg(file);
+    currentPhotoFile = file;
+    currentPhoto = {base64, mediaType};
+    document.getElementById('photo-preview-img').src = `data:${mediaType};base64,${base64}`;
+    document.getElementById('photo-preview').classList.add('has-image');
+    status.textContent = '画像を読み込みました。判定ボタンを押してください';
+  }catch(err){
+    status.textContent = '画像の読み込みに失敗しました。HEIC形式の写真は一部端末で処理できないことがあります。スクリーンショットや別形式(JPEG/PNG)でもお試しください。';
+    status.className = 'classify-status error';
+  }
+});
+
+// どんな画像形式(HEICを含む)でも送信可能なJPEGに正規化する。
+// (「Load failed」はAPI側のエラーではなく、リクエスト自体が大きすぎる／不安定な回線で送信できていないサインのことが多い)
+const COMPRESSION_LEVELS = [
+  [1100, 0.7],
+  [800, 0.55],
+  [550, 0.4],
+  [380, 0.3]
+];
+
+function loadImageElement(file){
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const objectUrl = URL.createObjectURL(file);
+    img.onload = () => { URL.revokeObjectURL(objectUrl); resolve(img); };
+    img.onerror = () => { URL.revokeObjectURL(objectUrl); reject(new Error('画像を読み込めませんでした（この端末では対応していない形式の可能性があります）')); };
+    img.src = objectUrl;
+  });
+}
+
+function encodeAtLevel(img, levelIndex){
+  const [maxDim, quality] = COMPRESSION_LEVELS[Math.min(levelIndex, COMPRESSION_LEVELS.length - 1)];
+  let { width, height } = img;
+  if(width > maxDim || height > maxDim){
+    const scale = maxDim / Math.max(width, height);
+    width = Math.round(width * scale);
+    height = Math.round(height * scale);
+  }
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, width, height);
+  ctx.drawImage(img, 0, 0, width, height);
+  const dataUrl = canvas.toDataURL('image/jpeg', quality);
+  const base64 = dataUrl.split(',')[1];
+  return { base64, mediaType: 'image/jpeg', approxKB: Math.round(base64.length * 0.75 / 1024) };
+}
+
+// プレビュー表示用：最初の(最も画質が良い)レベルでエンコード
+async function resizeImageToJpeg(file){
+  const img = await loadImageElement(file);
+  return encodeAtLevel(img, 0);
+}
+
+document.getElementById('remove-photo').addEventListener('click', ()=>{
+  currentPhoto = null;
+  currentPhotoFile = null;
+  document.getElementById('photo-input').value = '';
+  document.getElementById('photo-preview').classList.remove('has-image');
+});
+
+async function callClaude(contentBlocks){
+  const response = await fetch(CLAUDE_ENDPOINT, {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({
+      model: "claude-sonnet-4-6",
+      max_tokens: 1000,
+      messages: [{role:"user", content: contentBlocks}]
+    })
+  });
+  const data = await response.json();
+  if(data.error){
+    throw new Error(data.error.message || JSON.stringify(data.error));
+  }
+  return (data.content || []).map(b => b.text || '').join('').trim();
+}
+
+document.getElementById('diag-btn').addEventListener('click', async ()=>{
+  const status = document.getElementById('classify-status');
+  status.textContent = '接続テスト中…（40×40の極小画像を送信しています）';
+  status.className = 'classify-status';
+  try{
+    // 40x40の単色画像をその場で生成（ファイル読み込み・圧縮の影響を完全に排除するため）
+    const canvas = document.createElement('canvas');
+    canvas.width = 40; canvas.height = 40;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#C1442D';
+    ctx.fillRect(0,0,40,40);
+    const base64 = canvas.toDataURL('image/png').split(',')[1];
+
+    const raw = await callClaude([
+      { type: "image", source: { type: "base64", media_type: "image/png", data: base64 } },
+      { type: "text", text: "この画像は何色ですか？色の名前だけ日本語で答えてください。" }
+    ]);
+    status.textContent = `✅ 接続テスト成功。AIの回答: 「${raw}」→ この環境で画像送信自体は可能です。実際の写真判定が失敗する場合はサイズか写真データ固有の問題です。`;
+    status.className = 'classify-status done';
+  }catch(e){
+    status.textContent = `❌ 接続テスト失敗（詳細: ${e.message}）→ サイズに関わらず、この環境からの画像送信自体がブロックされている可能性が高いです。テキストでの記録をご利用ください。`;
+    status.className = 'classify-status error';
+  }
+});
+
+document.getElementById('classify-btn').addEventListener('click', async ()=>{
+  const text = document.getElementById('problem-text').value.trim();
+  const status = document.getElementById('classify-status');
+  const btn = document.getElementById('classify-btn');
+  if(!text && !currentPhotoFile){
+    status.textContent = '問題文を入力するか、写真を追加してください';
+    status.className = 'classify-status error';
+    return;
+  }
+  btn.disabled = true;
+  btn.textContent = '判定中…';
+  status.textContent = 'AIが科目・単元・難易度を判定しています…';
+  status.className = 'classify-status';
+
+  const instructionText = (hasPhoto) => `以下は受験生が解いて間違えた(または内容を書いた)問題です。${hasPhoto ? '添付した画像に写っている問題文を読み取り、' : ''}この内容から、科目・単元(分野)・難易度を推定してください。
+出力は必ず以下のJSON形式のみ。説明文やコードブロック記号は一切つけないこと。
+{"subject":"科目名(例: 英語)","unit":"単元名(例: 関係代名詞)","difficulty":"基礎 または 標準 または 応用","reason":"30文字程度の判定理由"}
+${text ? `\n【補足メモ】\n${text}` : ''}`;
+
+  let raw = null;
+  let lastError = null;
+  let imgEl = null;
+
+  if(currentPhotoFile){
+    try{ imgEl = await loadImageElement(currentPhotoFile); }
+    catch(e){ lastError = e; }
+  }
+
+  if(imgEl){
+    // 画像あり: 圧縮レベルを上げながら最大4回まで再送信を試みる
+    for(let level = 0; level < COMPRESSION_LEVELS.length; level++){
+      const { base64, mediaType, approxKB } = encodeAtLevel(imgEl, level);
+      status.textContent = `送信中…（画像 約${approxKB}KB / 試行${level+1}回目）`;
+      try{
+        raw = await callClaude([
+          { type: "image", source: { type: "base64", media_type: mediaType, data: base64 } },
+          { type: "text", text: instructionText(true) }
+        ]);
+        lastError = null;
+        break;
+      }catch(e){
+        lastError = e;
+        // ネットワーク/送信エラーなら次の圧縮レベルで再試行。APIが明確なエラーを返した場合は打ち切る
+        if(!/load failed|network|fetch|timeout/i.test(e.message)) break;
+      }
+    }
+    // 画像が全レベルで失敗し、テキストメモがある場合はテキストのみで最後の望みを試す
+    if(raw === null && text){
+      try{
+        status.textContent = '画像の送信に失敗したため、テキストメモのみで判定します…';
+        raw = await callClaude([{ type: "text", text: instructionText(false) }]);
+        lastError = null;
+      }catch(e){ lastError = e; }
+    }
+  }else if(text){
+    try{
+      raw = await callClaude([{ type: "text", text: instructionText(false) }]);
+    }catch(e){ lastError = e; }
+  }
+
+  if(raw === null){
+    const isNetworkFail = lastError && /load failed|network|fetch/i.test(lastError.message);
+    status.textContent = isNetworkFail
+      ? `送信に失敗しました（詳細: ${lastError.message}）。画像を圧縮して複数回試しましたが送れませんでした。通信環境を変えて再度お試しいただくか、テキストメモだけで記録してください。`
+      : `AIによる自動判定に失敗しました（詳細: ${lastError ? lastError.message : '不明なエラー'}）。お手数ですが下の「手動で演習を記録」から科目・単元を入力してください。`;
+    status.className = 'classify-status error';
+    btn.disabled = false;
+    btn.textContent = 'AIが分野・難易度を判定して記録';
+    return;
+  }
+
+  try{
+    const cleaned = raw.replace(/```json|```/g, '').trim();
+    const parsed = JSON.parse(cleaned);
+    if(!parsed.subject || !parsed.unit || !parsed.difficulty){
+      throw new Error('incomplete classification');
+    }
+    const difficulty = ['基礎','標準','応用'].includes(parsed.difficulty) ? parsed.difficulty : '標準';
+
+    records.push({
+      id: Date.now(),
+      subject: parsed.subject,
+      unit: parsed.unit,
+      correct: false,
+      difficulty,
+      note: text,
+      hadPhoto: !!currentPhotoFile,
+      date: new Date().toISOString()
+    });
+    await saveRecords();
+    renderLog();
+
+    status.textContent = `記録しました → ${parsed.subject} / ${parsed.unit}（${difficulty}）　理由: ${parsed.reason || '—'}　※違っていたら下のログの「×」で削除し、手動フォームで登録し直せます`;
+    status.className = 'classify-status done';
+    document.getElementById('problem-text').value = '';
+    currentPhoto = null;
+    currentPhotoFile = null;
+    document.getElementById('photo-input').value = '';
+    document.getElementById('photo-preview').classList.remove('has-image');
+  }catch(e){
+    status.textContent = `判定結果の解析に失敗しました（詳細: ${e.message}）。お手数ですが下の「手動で演習を記録」から科目・単元を入力してください。`;
+    status.className = 'classify-status error';
+  }finally{
+    btn.disabled = false;
+    btn.textContent = 'AIが分野・難易度を判定して記録';
+  }
+});
+
+document.getElementById('add-record').addEventListener('click', async ()=>{
+  const subject = document.getElementById('subject').value.trim();
+  const unit = document.getElementById('unit').value.trim();
+  if(!subject || !unit || selectedResult === null || selectedDiff === null){
+    alert('科目・単元・正誤・難易度をすべて入力してください');
+    return;
+  }
+  records.push({
+    id: Date.now(),
+    subject, unit,
+    correct: selectedResult,
+    difficulty: selectedDiff,
+    date: new Date().toISOString()
+  });
+  document.getElementById('subject').value='';
+  document.getElementById('unit').value='';
+  selectedResult = null;
+  selectedDiff = null;
+  document.getElementById('btn-correct').classList.remove('active');
+  document.getElementById('btn-wrong').classList.remove('active');
+  document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('active'));
+  renderLog();
+  await saveRecords();
+});
+
+function renderLog(){
+  const log = document.getElementById('log');
+  if(records.length === 0){
+    log.innerHTML = '<div class="log-empty">まだ記録がありません</div>';
+    return;
+  }
+  log.innerHTML = records.slice().reverse().map(r => `
+    <div class="log-row">
+      <span class="mark ${r.correct ? 'o' : 'x'}">${r.correct ? '○' : '×'}</span>
+      <span class="tag" style="flex:1;margin-left:8px;">${escapeHtml(r.subject)} / ${escapeHtml(r.unit)}${r.hadPhoto ? ' 📷' : ''}</span>
+      <span class="diff-pill ${r.difficulty || ''}">${r.difficulty || '未設定'}</span>
+      <button class="del-btn" data-id="${r.id}" title="削除">×</button>
+    </div>
+  `).join('');
+  log.querySelectorAll('.del-btn').forEach(btn => {
+    btn.addEventListener('click', async ()=>{
+      const id = Number(btn.dataset.id);
+      records = records.filter(r => r.id !== id);
+      renderLog();
+      await saveRecords();
+    });
+  });
+}
+
+function escapeHtml(s){
+  return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+const DIFF_WEIGHT = {'基礎':1.5, '標準':1.0, '応用':0.7};
+
+function computeStats(){
+  const byUnit = {};
+  records.forEach(r => {
+    const key = r.subject + '｜' + r.unit;
+    const diff = r.difficulty || '標準';
+    if(!byUnit[key]) byUnit[key] = {
+      subject:r.subject, unit:r.unit, total:0, correctCount:0,
+      byDiff: {'基礎':{total:0,correct:0}, '標準':{total:0,correct:0}, '応用':{total:0,correct:0}}
+    };
+    byUnit[key].total += 1;
+    if(r.correct) byUnit[key].correctCount += 1;
+    byUnit[key].byDiff[diff].total += 1;
+    if(r.correct) byUnit[key].byDiff[diff].correct += 1;
+  });
+
+  const list = Object.values(byUnit).map(u => {
+    const accuracy = u.correctCount / u.total;
+    // 誤答率×演習数(信頼度)に加えて、難易度の低い問題を落とすほど優先度を引き上げる
+    let weightedMiss = 0;
+    Object.entries(u.byDiff).forEach(([diff, d]) => {
+      if(d.total === 0) return;
+      const missRate = 1 - (d.correct / d.total);
+      weightedMiss += missRate * d.total * DIFF_WEIGHT[diff];
+    });
+    const priority = weightedMiss * Math.sqrt(u.total) / u.total;
+    return {...u, accuracy, priority};
+  });
+  list.sort((a,b) => b.priority - a.priority);
+  return list;
+}
+
+function computeBasicsAlert(stats){
+  let basicTotal = 0, basicCorrect = 0;
+  stats.forEach(u => {
+    basicTotal += u.byDiff['基礎'].total;
+    basicCorrect += u.byDiff['基礎'].correct;
+  });
+  if(basicTotal < 3) return null; // データ不足では判定しない
+  const basicAccuracy = basicCorrect / basicTotal;
+  if(basicAccuracy < 0.7){
+    return `基礎レベルの正答率が ${Math.round(basicAccuracy*100)}%（${basicCorrect}/${basicTotal}問）と低めです。応用に進む前に、基礎の抜け漏れを優先して潰すことをおすすめします。`;
+  }
+  return null;
+}
+
+document.getElementById('analyze').addEventListener('click', async ()=>{
+  const results = document.getElementById('results');
+  const btn = document.getElementById('analyze');
+
+  if(records.length === 0){
+    results.innerHTML = '<div class="card"><div class="empty-state">まだ演習記録がありません。左のフォームから記録してください。</div></div>';
+    return;
+  }
+
+  // STEP 1: ルールベース集計は必ず即座に表示する（ここが壊れない限り「何も出ない」は起きない）
+  const stats = computeStats();
+  currentResult = stats;
+  renderStats(stats);
+
+  // STEP 2: AIコーチングとおすすめ参考書はあくまで追加のレイヤー。失敗してもSTEP1の表示は残る
+  btn.disabled = true;
+  btn.textContent = 'AIコメントを生成中…';
+  await Promise.all([renderAiComment(stats), renderBookRecommendations(stats)]);
+  btn.disabled = false;
+  btn.textContent = '弱点を分析する';
+});
+
+function diffChipHtml(d){
+  return ['基礎','標準','応用'].map(diff => {
+    const stat = d.byDiff[diff];
+    const pct = stat.total > 0 ? Math.round(stat.correct/stat.total*100) : null;
+    return `<div class="diff-chip">${diff}<b>${pct === null ? '—' : pct+'%'}</b>${stat.total>0 ? `<div style="font-size:9.5px;color:var(--muted);">${stat.correct}/${stat.total}</div>` : ''}</div>`;
+  }).join('');
+}
+
+function renderStats(stats){
+  const results = document.getElementById('results');
+
+  const basicsAlert = computeBasicsAlert(stats);
+
+  const barsHtml = stats.map(u => {
+    const pct = Math.round(u.accuracy * 100);
+    const color = u.accuracy < 0.5 ? 'var(--weak)' : (u.accuracy < 0.75 ? 'var(--mid)' : 'var(--strong)');
+    return `
+      <div class="bar-row">
+        <div class="top">
+          <span class="unit-name">${escapeHtml(u.subject)} / ${escapeHtml(u.unit)}</span>
+          <span class="stats">${u.correctCount}/${u.total}問 正解 (${pct}%)</span>
+        </div>
+        <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${color};"></div></div>
+        <div class="diff-breakdown">${diffChipHtml(u)}</div>
+      </div>
+    `;
+  }).join('');
+
+  const top3 = stats.slice(0, 3);
+  const priorityHtml = top3.map((u,i) => {
+    // その単元の中で最も苦戦している難易度を特定
+    const worstDiff = ['基礎','標準','応用']
+      .filter(d => u.byDiff[d].total > 0)
+      .sort((a,b) => (u.byDiff[a].correct/u.byDiff[a].total) - (u.byDiff[b].correct/u.byDiff[b].total))[0];
+    return `
+    <li>
+      <span class="rank">${i+1}</span>
+      <div>
+        <div><b>${escapeHtml(u.subject)} / ${escapeHtml(u.unit)}</b><span class="diff-pill ${worstDiff}">${worstDiff}で苦戦</span></div>
+        <div class="desc">正答率 <b>${Math.round(u.accuracy*100)}%</b>（${u.total}問中${u.correctCount}問正解）。
+        優先度スコア ${u.priority.toFixed(2)} — 誤答の多さ・演習量・難易度（基礎ほど重み大）を加味して算出。次に優先して復習すべき単元です。</div>
+      </div>
+    </li>
+  `;}).join('');
+
+  results.innerHTML = `
+    ${basicsAlert ? `<div class="weak-basic-alert">⚠ ${basicsAlert}</div>` : ''}
+    <div class="card">
+      <h2><span class="num">04</span>単元別 正答率・難易度内訳</h2>
+      ${barsHtml}
+    </div>
+    <div class="card">
+      <h2><span class="num">05</span>優先復習ランキング（上位3件）</h2>
+      <ul class="priority-list">${priorityHtml || '<li class="desc">十分なデータがありません</li>'}</ul>
+    </div>
+    <div class="card">
+      <h2><span class="num">06</span>AIコーチからの一言</h2>
+      <div class="ai-box loading" id="ai-comment">分析結果を読み込んでいます…</div>
+    </div>
+    <div class="card">
+      <h2><span class="num">07</span>おすすめ参考書</h2>
+      <div id="book-recs" class="classify-status">分析結果を読み込んでいます…</div>
+    </div>
+  `;
+}
+
+async function renderAiComment(stats){
+  const box = document.getElementById('ai-comment');
+  const top3 = stats.slice(0,3).map(u => {
+    const diffDetail = ['基礎','標準','応用']
+      .filter(d => u.byDiff[d].total > 0)
+      .map(d => `${d}${u.byDiff[d].correct}/${u.byDiff[d].total}`)
+      .join(', ');
+    return `${u.subject}/${u.unit}: 正答率${Math.round(u.accuracy*100)}%（${u.total}問中${u.correctCount}問正解／難易度内訳: ${diffDetail}）`;
+  }).join(' / ');
+  const overallTotal = stats.reduce((s,u)=>s+u.total,0);
+  const overallCorrect = stats.reduce((s,u)=>s+u.correctCount,0);
+  const basicsAlert = computeBasicsAlert(stats);
+
+  const prompt = `あなたは受験生専属のAIコーチです。以下の集計データだけを根拠に、80〜150文字程度で日本語のコーチングコメントを書いてください。
+- 誇張や一般論を避け、データに基づいた具体的な指摘をすること
+- 優先して復習すべき単元を1つ選び、理由（正答率や難易度内訳）を添えて名指しすること
+- 基礎レベルで落としている問題があれば、応用より基礎の立て直しを優先するようアドバイスすること
+- 前向きだが甘やかさないトーンにすること
+- 出力はコメント本文のみ。見出しや箇条書きは不要。
+
+【全体正答率】${overallCorrect}/${overallTotal}問（${Math.round(overallCorrect/overallTotal*100)}%）
+【優先度が高い単元 上位3件（難易度内訳つき）】${top3}
+${basicsAlert ? '【注意】' + basicsAlert : ''}`;
+
+  try{
+    const response = await fetch(CLAUDE_ENDPOINT, {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({
+        model: "claude-sonnet-4-6",
+        max_tokens: 1000,
+        messages: [{role:"user", content: prompt}]
+      })
+    });
+    const data = await response.json();
+    const text = (data.content || []).map(b => b.text || '').join('').trim();
+    if(text){
+      box.textContent = text;
+      box.classList.remove('loading');
+    }else{
+      throw new Error('empty response');
+    }
+  }catch(e){
+    // フォールバック：AIが落ちても集計ベースの一言は必ず出す
+    const worst = stats[0];
+    box.textContent = worst
+      ? `${worst.subject}の「${worst.unit}」の正答率が${Math.round(worst.accuracy*100)}%と最も低くなっています。まずはここを優先的に復習しましょう。（AIコメントの取得に失敗したため、集計データからの自動メッセージを表示しています）`
+      : 'コメントを生成できませんでした。';
+    box.classList.remove('loading');
+  }
+}
+
+async function renderBookRecommendations(stats){
+  const box = document.getElementById('book-recs');
+  const top3 = stats.slice(0,3).map(u => `${u.subject}/${u.unit}（正答率${Math.round(u.accuracy*100)}%）`).join(' / ');
+
+  const prompt = `あなたは受験の参考書選びに詳しいAIコーチです。以下の弱点単元それぞれについて、実在する定番の参考書または問題集を1冊ずつ推薦してください。
+出力は必ず1単元1行、以下のフォーマットのみ。前後に説明文やコードブロックは付けないこと。
+単元名｜参考書名｜推薦理由(30文字程度)
+
+【弱点単元(優先度順)】
+${top3}`;
+
+  try{
+    const response = await fetch(CLAUDE_ENDPOINT, {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({
+        model: "claude-sonnet-4-6",
+        max_tokens: 1000,
+        messages: [{role:"user", content: prompt}]
+      })
+    });
+    const data = await response.json();
+    const raw = (data.content || []).map(b => b.text || '').join('').trim();
+    const lines = raw.split('\n').map(l => l.trim()).filter(Boolean);
+    const items = lines.map(l => l.split('｜').map(s => s.trim())).filter(parts => parts.length >= 3);
+
+    if(items.length === 0) throw new Error('parse failed');
+
+    box.outerHTML = `<ul class="book-list" id="book-recs">${items.map(([unit, title, reason]) => `
+      <li>
+        <div class="b-unit">${escapeHtml(unit)}</div>
+        <div class="b-title">${escapeHtml(title)}</div>
+        <div class="b-reason">${escapeHtml(reason)}</div>
+      </li>
+    `).join('')}</ul>`;
+  }catch(e){
+    box.textContent = '参考書の提案取得に失敗しました。上の「優先復習ランキング」の単元名で検索するか、時間をおいて再度分析してください。';
+    box.classList.add('error');
+  }
+}
+
+loadRecords();
+
+if('serviceWorker' in navigator){
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('service-worker.js').catch(() => {});
+  });
+}
+</script>
+</body>
+</html>
